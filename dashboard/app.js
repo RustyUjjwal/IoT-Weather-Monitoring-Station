@@ -47,7 +47,7 @@ class SerialConnector {
     async #connect() {
         try {
             this.#port = await navigator.serial.requestPort();
-            await this.#port.open({ baudRate: 9600 });
+            await this.#port.open({ baudRate: 115200 });
             this.#writer = this.#port.writable.getWriter();
             this.#onStateChangeCallback(true);
             this.#readLoop(); // Start listening for data
