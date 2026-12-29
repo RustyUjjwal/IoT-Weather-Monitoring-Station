@@ -1,0 +1,176 @@
+{
+  "id": "IoT-Weather-Monitoring-Station",
+  "title": "IoT Weather Monitoring Station",
+  "category": "Embedded & IoT",
+  "status": "Hardware Tested",
+  "year": "2025",
+  "context": "Connected Sensor & Telemetry Build",
+  "organization": "Personal Hardware Lab",
+  "featured": false,
+  "repoUrl": "https://github.com/RustyUjjwal/IoT-Weather-Monitoring-Station",
+  "image": "./cover.jpg",
+  "imageAlt": "Compact ESP32 IoT environmental monitoring station inside a partially open matte enclosure with a BME280 sensor breakout, crisp OLED readout showing temperature humidity and pressure, Li-ion cell, and neatly routed wiring",
+  "gallery": [
+    {
+      "src": "./cover.jpg",
+      "alt": "Compact ESP32 IoT environmental monitoring station inside a partially open matte enclosure with BME280 sensor breakout, OLED readout, and Li-ion cell",
+      "label": "Enclosure Build",
+      "caption": "Complete ESP32 weather node housed in a matte enclosure with integrated OLED status screen, BME280 breakout, and portable Li-ion backup supply."
+    },
+    {
+      "src": "./bme280_closeup.jpg",
+      "alt": "Close-up workbench photo of ESP32 DevKit wired over I2C to BME280 sensor breakout and monochrome OLED screen displaying temperature humidity and pressure bars",
+      "label": "I²C Wiring",
+      "caption": "Breadboard bring-up verifying I²C bus signaling (GPIO21 SDA / GPIO22 SCL) between ESP32 DevKit, BME280 sensor, and SSD1306 OLED."
+    },
+    {
+      "src": "./dashboard.jpg",
+      "alt": "Laptop on a wooden desk beside the matte black ESP32 weather sensor node showing a dark-mode telemetry dashboard with temperature, humidity, and pressure charts",
+      "label": "Live Dashboard",
+      "caption": "Dark-mode browser dashboard plotting streamed temperature, relative humidity, and barometric pressure logged over MQTT + WebSockets."
+    }
+  ],
+  "summary": "Connected environmental station built around ESP32/STM32 and BME280 I²C sensing to sample temperature, humidity, and barometric pressure, publishing live telemetry over MQTT to a Python backend with SQLite storage and a WebSocket dashboard.",
+  "challenge": "Delivering reliable continuous telemetry with local backup display, configurable threshold alerts, and easy field WiFi/MQTT provisioning without hardcoding credentials.",
+  "architecture": "Interfaced a BME280 sensor over I²C (GPIO21 SDA / GPIO22 SCL) with an optional OLED readout and captive-portal WiFi Manager. Published JSON sensor frames over MQTT to a Python broker storing historical records in SQLite and broadcasting updates over WebSockets.",
+  "validation": "Verified continuous sensor polling, broker reconnect logic, SQLite logging integrity, and real-time browser dashboard updates with configurable alert thresholds.",
+  "outcome": "End-to-end hardware, firmware, Python backend, and live dashboard published openly on GitHub.",
+  "specs": [
+    { "label": "MCU Platform", "value": "ESP32 DevKit V1 / STM32" },
+    { "label": "Primary Sensor", "value": "BME280 (I²C Temp / RH / Pressure)" },
+    { "label": "Transport Protocol", "value": "MQTT + WebSockets" },
+    { "label": "Backend & Storage", "value": "Python Broker + SQLite DB" },
+    { "label": "Provisioning", "value": "WiFi Manager Captive Portal" },
+    { "label": "Local Readout", "value": "I²C OLED + Threshold Alerts" }
+  ],
+  "tools": ["ESP32", "STM32", "MQTT", "Python", "WebSockets", "SQLite"],
+  "standards": ["I²C Bus (GPIO21/22)", "MQTT Pub/Sub Telemetry"],
+  "blockDiagram": {
+    "stackupNote": "I²C Sensing Node · MQTT Pub/Sub · Python + SQLite + WebSocket Dashboard",
+    "nodes": [
+      {
+        "id": "bme",
+        "label": "BME280 Sensor",
+        "sublabel": "Temp · Humidity · Pressure",
+        "domain": "analog",
+        "x": 40,
+        "y": 65,
+        "w": 220,
+        "h": 92,
+        "detail": "Low-power I²C environmental sensor wired directly to 3.3 V, GND, SDA (GPIO21), and SCL (GPIO22)."
+      },
+      {
+        "id": "pwr",
+        "label": "3.3 V / Li-Ion Pack",
+        "sublabel": "Battery + USB Supply",
+        "domain": "power",
+        "x": 40,
+        "y": 265,
+        "w": 220,
+        "h": 92,
+        "detail": "Regulated 3.3 V rail powering MCU, OLED, and BME280 breakout with optional portable battery pack."
+      },
+      {
+        "id": "esp",
+        "label": "ESP32 / STM32 Node",
+        "sublabel": "WiFi Manager · MQTT Client",
+        "domain": "digital",
+        "x": 375,
+        "y": 165,
+        "w": 225,
+        "h": 96,
+        "detail": "Polls BME280 periodically, handles captive-portal WiFi setup, updates local OLED, and publishes JSON payloads."
+      },
+      {
+        "id": "srv",
+        "label": "Python MQTT Backend",
+        "sublabel": "SQLite Log + Alert Rules",
+        "domain": "digital",
+        "x": 705,
+        "y": 65,
+        "w": 245,
+        "h": 92,
+        "detail": "Subscribes to sensor topics, persists timestamped measurements in SQLite, and triggers threshold alerts."
+      },
+      {
+        "id": "dash",
+        "label": "WebSocket Dashboard",
+        "sublabel": "Live Browser Charts",
+        "domain": "io",
+        "x": 705,
+        "y": 265,
+        "w": 245,
+        "h": 92,
+        "detail": "Displays real-time environmental telemetry streamed over WebSockets with historical database lookup."
+      }
+    ],
+    "edges": [
+      { "from": "bme", "to": "esp", "label": "I²C (3.3 V)", "kind": "signal" },
+      { "from": "pwr", "to": "esp", "label": "3.3 V Rail", "kind": "power" },
+      { "from": "esp", "to": "srv", "label": "WiFi / MQTT", "kind": "isolated" },
+      { "from": "srv", "to": "dash", "label": "WebSockets", "kind": "signal" }
+    ]
+  },
+  "stackup": {
+    "totalThickness": "1.60 mm",
+    "finish": "Lead-Free Matte Enclosure Prototype",
+    "impedanceTarget": "2.4 GHz On-Module PCB Antenna",
+    "layers": [
+      {
+        "name": "L1 Top",
+        "kind": "copper",
+        "material": "1 oz Copper",
+        "thickness": "0.035 mm",
+        "role": "I²C bus routing, OLED connector & ESP32 module keep-out"
+      },
+      {
+        "name": "Core",
+        "kind": "dielectric",
+        "material": "FR-4 Core",
+        "thickness": "1.530 mm",
+        "role": "Standard 1.6 mm board stiffness inside enclosure"
+      },
+      {
+        "name": "L2 Bottom",
+        "kind": "copper",
+        "material": "1 oz Copper",
+        "thickness": "0.035 mm",
+        "role": "Solid ground reference & battery charging return path"
+      }
+    ],
+    "bom": [
+      {
+        "designator": "U1",
+        "mpn": "ESP32-DevKit-V1",
+        "pkg": "Module",
+        "role": "WiFi Telemetry Host MCU",
+        "qty": 1,
+        "unitInr": 380
+      },
+      {
+        "designator": "U2",
+        "mpn": "BME280 Breakout",
+        "pkg": "I²C Mod",
+        "role": "Temp / Humidity / Pressure Sensor",
+        "qty": 1,
+        "unitInr": 290
+      },
+      {
+        "designator": "DS1",
+        "mpn": "SSD1306 0.96\" OLED",
+        "pkg": "I²C Mod",
+        "role": "Local Live Readout",
+        "qty": 1,
+        "unitInr": 210
+      },
+      {
+        "designator": "BT1",
+        "mpn": "18650 3.7 V Cell",
+        "pkg": "Holder",
+        "role": "Portable Field Backup Supply",
+        "qty": 1,
+        "unitInr": 180
+      }
+    ]
+  }
+}
