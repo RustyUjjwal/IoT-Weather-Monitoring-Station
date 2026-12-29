@@ -8,23 +8,23 @@
   "organization": "Personal Hardware Lab",
   "featured": false,
   "repoUrl": "https://github.com/RustyUjjwal/IoT-Weather-Monitoring-Station",
-  "image": "./cover.jpg",
+  "image": "../figures/cover.jpg",
   "imageAlt": "Compact ESP32 IoT environmental monitoring station inside a partially open matte enclosure with a BME280 sensor breakout, crisp OLED readout showing temperature humidity and pressure, Li-ion cell, and neatly routed wiring",
   "gallery": [
     {
-      "src": "./cover.jpg",
+      "src": "../figures/cover.jpg",
       "alt": "Compact ESP32 IoT environmental monitoring station inside a partially open matte enclosure with BME280 sensor breakout, OLED readout, and Li-ion cell",
       "label": "Enclosure Build",
       "caption": "Complete ESP32 weather node housed in a matte enclosure with integrated OLED status screen, BME280 breakout, and portable Li-ion backup supply."
     },
     {
-      "src": "./bme280_closeup.jpg",
+      "src": "../figures/bme280_closeup.jpg",
       "alt": "Close-up workbench photo of ESP32 DevKit wired over I2C to BME280 sensor breakout and monochrome OLED screen displaying temperature humidity and pressure bars",
       "label": "I²C Wiring",
       "caption": "Breadboard bring-up verifying I²C bus signaling (GPIO21 SDA / GPIO22 SCL) between ESP32 DevKit, BME280 sensor, and SSD1306 OLED."
     },
     {
-      "src": "./dashboard.jpg",
+      "src": "../figures/dashboard.jpg",
       "alt": "Laptop on a wooden desk beside the matte black ESP32 weather sensor node showing a dark-mode telemetry dashboard with temperature, humidity, and pressure charts",
       "label": "Live Dashboard",
       "caption": "Dark-mode browser dashboard plotting streamed temperature, relative humidity, and barometric pressure logged over MQTT + WebSockets."
