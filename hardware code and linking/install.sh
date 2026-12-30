@@ -28,7 +28,7 @@ echo "✅ Virtual environment activated."
 # --- Install Python Dependencies ---
 echo "▶ Installing required Python packages (paho-mqtt, websockets)..."
 pip install --upgrade pip
-pip install paho-mqtt==1.6.1 websockets
+pip install -r requirements.txt
 if [ $? -ne 0 ]; then
     echo "❌ Error: Failed to install Python dependencies."
     exit 1
@@ -63,7 +63,9 @@ echo "3. Device Configuration:"
 echo "   - After the first boot, connect to the 'ESP32_IoT_Config' WiFi network."
 echo "   - Go to http://192.168.4.1 in a browser to configure your WiFi and MQTT settings."
 echo ""
-echo "4. Run Backend Server:"
+echo "4. Run Backend Server (Mosquitto must be running):"
+echo "   - mosquitto -c mosquitto.conf -v"
+echo "   - source venv/bin/activate"
 echo "   - In your terminal, run the command: python3 iot_mqtt_broker.py"
 echo ""
 echo "For support, please refer to the project's README file."

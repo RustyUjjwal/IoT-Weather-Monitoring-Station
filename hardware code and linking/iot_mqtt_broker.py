@@ -18,7 +18,7 @@ MQTT_BROKER = "localhost"
 MQTT_PORT = 1883
 MQTT_USERNAME = None
 MQTT_PASSWORD = None
-WEBSOCKET_HOST = "localhost"
+WEBSOCKET_HOST = "0.0.0.0"  # reachable from your LAN, no login
 WEBSOCKET_PORT = 8765
 DATABASE_PATH = "iot_sensor_data.db"
 LOG_FILE = "iot_system.log"
@@ -55,17 +55,13 @@ async def register_client(websocket):
         logger.info(f"WebSocket client disconnected: {websocket.remote_address}")
 
 async def broadcast_message(message: str):
-    if CONNECTED_CLIENTS:
-        # Create a list of tasks to send the message to all clients
-        tasks = [client.send(message) for client in CONNECTED_CLIENTS]
-        # Wait for all tasks to complete
-        await asyncio.gather(*tasks)
+    websockets.broadcast(CONNECTED_CLIENTS, message)  # skips dead clients
 
 class IoTDataProcessor:
     def __init__(self, loop: asyncio.AbstractEventLoop):
         self.db_connection = None
         self.mqtt_client = None
-        self.device_data = {}
+        self.active_alerts = set()
         self.alerts_enabled = True
         self.loop = loop
 
@@ -112,7 +108,8 @@ class IoTDataProcessor:
         self.mqtt_client.on_message = self.on_mqtt_message
         self.mqtt_client.on_disconnect = self.on_mqtt_disconnect
         try:
-            self.mqtt_client.connect(MQTT_BROKER, MQTT_PORT, 60)
+            # connect_async keeps retrying if the broker is not up yet
+            self.mqtt_client.connect_async(MQTT_BROKER, MQTT_PORT, 60)
             logger.info(f"Connecting to MQTT broker: {MQTT_BROKER}:{MQTT_PORT}")
         except Exception as e:
             logger.error(f"MQTT connection failed: {e}")
@@ -137,9 +134,10 @@ class IoTDataProcessor:
             logger.info(f"Received: {topic} -> {payload}")
 
             if "/data" in topic:
-                self.process_sensor_data(topic, payload)
-                # Schedule the async broadcast function to run on the main event loop
-                asyncio.run_coroutine_threadsafe(broadcast_message(payload), self.loop)
+                reading = self.process_sensor_data(topic, payload)
+                if reading:
+                    asyncio.run_coroutine_threadsafe(
+                        broadcast_message(json.dumps(reading)), self.loop)
             elif "/status" in topic:
                 self.process_device_status(topic, payload)
         except Exception as e:
@@ -150,15 +148,19 @@ class IoTDataProcessor:
         try:
             device_id = topic.split('/')[1]
             data = json.loads(payload)
-            if not all(k in data for k in ['temperature', 'humidity', 'pressure']):
-                logger.warning(f"Missing required fields from {device_id}")
-                return
+            keys = ['temperature', 'humidity', 'pressure']
+            if not all(isinstance(data.get(k), (int, float)) for k in keys):
+                logger.warning(f"Missing or invalid fields from {device_id}")
+                return None
 
-            timestamp = datetime.datetime.fromtimestamp(data['timestamp'] / 1000.0)
-            self.store_sensor_data(device_id, timestamp, data)
-            if self.alerts_enabled:
-                self.check_sensor_alerts(device_id, data)
+            # The ESP32 has no clock (it sends uptime), so use arrival time
+            now = datetime.datetime.now()
+            self.store_sensor_data(device_id, now.isoformat(sep=' ', timespec='seconds'), data)
+            data['deviceId'] = device_id
+            data['timestamp'] = int(now.timestamp() * 1000)
+            data['alerts'] = self.check_sensor_alerts(device_id, data) if self.alerts_enabled else []
             logger.info(f"Processed data from {device_id}")
+            return data
         except json.JSONDecodeError:
             logger.error(f" Invalid JSON: {payload}")
         except Exception as e:
@@ -173,18 +175,40 @@ class IoTDataProcessor:
         except sqlite3.Error as e:
             logger.error(f"Database error: {e}")
 
-    def check_sensor_alerts(self, device_id: str, data: Dict[str, Any]):
-        pass
+    def check_sensor_alerts(self, device_id: str, data: Dict[str, Any]) -> List[str]:
+        """Return current alerts; store each one only when it first starts."""
+        limits = {'temperature': (TEMPERATURE_MIN, TEMPERATURE_MAX),
+                  'humidity': (HUMIDITY_MIN, HUMIDITY_MAX),
+                  'pressure': (PRESSURE_MIN, PRESSURE_MAX)}
+        current = []
+        for name, (low, high) in limits.items():
+            key = (device_id, name)
+            if low <= data[name] <= high:
+                self.active_alerts.discard(key)
+                continue
+            message = f"{name} {data[name]} outside {low} to {high}"
+            current.append(message)
+            if key not in self.active_alerts:
+                self.active_alerts.add(key)
+                self.db_connection.execute(
+                    "INSERT INTO alerts (device_id, alert_type, message, severity, timestamp) "
+                    "VALUES (?, ?, ?, 'warning', datetime('now','localtime'))",
+                    (device_id, name, message))
+                self.db_connection.commit()
+                logger.warning(f"ALERT {device_id}: {message}")
+        return current
 
     def process_device_status(self, topic: str, payload: str):
-        pass
+        self.db_connection.execute(
+            "INSERT OR REPLACE INTO device_status (device_id, last_seen, status) "
+            "VALUES (?, datetime('now','localtime'), ?)",
+            (topic.split('/')[1], payload))
+        self.db_connection.commit()
 
     def start_mqtt_thread(self):
         """Starts the MQTT client loop in a separate thread."""
         self.setup_mqtt_client()
-        mqtt_thread = threading.Thread(target=self.mqtt_client.loop_forever)
-        mqtt_thread.daemon = True
-        mqtt_thread.start()
+        self.mqtt_client.loop_start()
         logger.info("MQTT client thread started.")
 
 async def main_async():

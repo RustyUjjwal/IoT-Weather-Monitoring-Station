@@ -12,7 +12,6 @@ A comprehensive IoT solution for environmental monitoring using **ESP32**, **BME
 - **Alert System**: Configurable thresholds
 - **Data Logging**: SQLite database for historical storage
 - **WiFi Manager**: Captive portal for WiFi/MQTT setup
-- **OTA Ready**: Support for over-the-air updates (extendable)
 
 ## 📋 Hardware Requirements
 
@@ -44,34 +43,27 @@ SCL   ->  GPIO22
 
 ## 🚀 Quick Start
 
-### 1. Firmware Setup (ESP32)
-1. Install **VS Code + PlatformIO** (recommended) or Arduino IDE.
-2. Open this project folder.
-3. Adjust settings in `config.h` (e.g., default device ID, MQTT broker).
-4. Upload `ESP32_IoT_Environmental_Monitor.ino` to your ESP32.
-5. On first boot, connect to WiFi AP:  
-   - SSID: `ESP32_IoT_Config`  
-   - Password: `config123`  
-   - Open `http://192.168.4.1` to set WiFi + MQTT broker.
+### 1. MQTT broker (on your PC)
+Install [Mosquitto](https://mosquitto.org/download/), then run `mosquitto -c mosquitto.conf -v`.
+This config has no password, so use it only on a trusted network. Allow ports 1883 and 8765 through the firewall.
 
-### 2. Backend Setup (Python Server)
-1. Run the installation script:
-   ```bash
-   ./install.sh
-   ```
-   This creates a virtual environment, installs dependencies, and prepares directories.
-2. Start the broker:
-   ```bash
-   python3 iot_mqtt_broker.py
-   ```
-   - Default MQTT broker: `localhost:1883`
-   - WebSocket server: `ws://localhost:8765`
-   - Database: `iot_sensor_data.db`
-   - Logs: `iot_system.log`
+### 2. Backend
+```bash
+bash install.sh
+source venv/bin/activate
+python3 iot_mqtt_broker.py
+```
+On Windows: `pip install -r requirements.txt`, then `python iot_mqtt_broker.py`.
 
-### 3. Web Dashboard
-- Connect a WebSocket client (or provided dashboard) to `ws://<server-ip>:8765`  
-- View real-time data and alerts.
+### 3. Firmware
+- Arduino IDE: keep the `.ino` and `config.h` in a folder named `ESP32_IoT_Environmental_Monitor`. Install the esp32 board package and the libraries WiFiManager, PubSubClient, ArduinoJson, Adafruit BME280 and Adafruit Unified Sensor.
+- PlatformIO: `platformio.ini` is included.
+
+On first boot, join `ESP32_IoT_Config` (password `config123`), open `http://192.168.4.1` and enter your WiFi and your PC's LAN IP as the MQTT server.
+To reset settings, hold BOOT for 3 seconds while the board is running.
+
+### 4. Dashboard
+Open `dashboard.html` in a browser on the PC. From another device, open it as `dashboard.html?host=<PC IP>`.
 
 ## 📊 Data Format
 
@@ -112,7 +104,7 @@ sensors/{device_id}/status   - Device status
 - `requirements.txt` – Python dependencies
 
 ## 🛠 Development
-- Add sensors by extending `config.h` and firmware `readSensors()`.
+- Add sensors by extending `config.h` and firmware `getSensorDataJson()`.
 - Customize MQTT topics in firmware + Python broker.
 - Extend dashboard via WebSocket API.
 

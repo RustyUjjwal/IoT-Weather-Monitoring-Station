@@ -9,6 +9,7 @@
 #include <WiFi.h>
 #include <WebServer.h>
 #include <WiFiManager.h>
+#include <Preferences.h>
 
 // --- Sensor Libraries ---
 #include <Wire.h>
@@ -25,8 +26,11 @@ WebServer         server(80);
 WiFiClient        wifiClient;
 PubSubClient      mqttClient(wifiClient);
 Adafruit_BME280   bme;
+Preferences       prefs;
+bool sensorReady = false;
+unsigned long resetPressedAt = 0;
 
-// --- Configuration Struct (Saved in ESP32 Preferences) ---
+// --- Configuration Struct (saved in ESP32 Preferences) ---
 // Default values are loaded from config.h
 struct AppConfig {
   char mqtt_server[64] = MQTT_SERVER_DEFAULT;
@@ -44,6 +48,9 @@ unsigned long lastPublishTime = 0;
 // --- Function Prototypes ---
 void saveConfigCallback();
 void initializeSensor();
+void loadConfig();
+void saveConfig();
+void checkResetButton();
 void connectToMQTT();
 String getSensorDataJson();
 String getStatusJson();
@@ -57,7 +64,7 @@ void setup() {
   Serial.begin(115200);
   pinMode(LED_PIN, OUTPUT);
   pinMode(RESET_PIN, INPUT_PULLUP);
-  digitalWrite(LED_PIN, HIGH); // LED off initially
+  digitalWrite(LED_PIN, LOW); // LED off initially (active-high)
 
   Serial.println("\n========================================");
   Serial.println("ESP32 IoT Environmental Monitor");
@@ -67,6 +74,8 @@ void setup() {
 
   // Initialize the BME280 Sensor
   initializeSensor();
+
+  loadConfig(); // Restore saved MQTT settings
 
   // WiFiManager Setup
   wifiManager.setSaveConfigCallback(saveConfigCallback);
@@ -83,10 +92,7 @@ void setup() {
   wifiManager.addParameter(&custom_mqtt_password);
   wifiManager.addParameter(&custom_device_id);
 
-  if (digitalRead(RESET_PIN) == LOW) {
-      Serial.println("Reset button pressed - clearing WiFi config.");
-      wifiManager.resetSettings();
-  }
+  wifiManager.setConfigPortalTimeout(180); // Restart if nobody configures it
 
   // Auto-connect or start configuration portal
   if (!wifiManager.autoConnect(CONFIG_AP_NAME, CONFIG_AP_PASSWORD)) {
@@ -105,6 +111,7 @@ void setup() {
   strcpy(config.mqtt_user, custom_mqtt_user.getValue());
   strcpy(config.mqtt_password, custom_mqtt_password.getValue());
   strcpy(config.device_id, custom_device_id.getValue());
+  if (shouldSaveConfig) saveConfig();
 
   // Setup MQTT Client
   mqttClient.setServer(config.mqtt_server, atoi(config.mqtt_port));
@@ -122,11 +129,12 @@ void setup() {
 // =================================================================
 void loop() {
   server.handleClient(); // Handle incoming web requests
+  checkResetButton();
 
   // Maintain MQTT connection
   if (WiFi.status() == WL_CONNECTED) {
     if (!mqttClient.connected()) {
-      if (millis() - lastMqttAttempt > MQTT_RECONNECT_INTERVAL) {
+      if (lastMqttAttempt == 0 || millis() - lastMqttAttempt > MQTT_RECONNECT_INTERVAL) {
         lastMqttAttempt = millis();
         connectToMQTT();
       }
@@ -136,12 +144,14 @@ void loop() {
   }
   
   // LED indicates MQTT connection status
-  digitalWrite(LED_PIN, mqttClient.connected() ? LOW : HIGH); // LED ON when connected
+  digitalWrite(LED_PIN, mqttClient.connected() ? HIGH : LOW); // LED ON when connected
 
   // Publish sensor data at a regular interval
   if (mqttClient.connected() && (millis() - lastPublishTime > MQTT_PUBLISH_INTERVAL)) {
     lastPublishTime = millis();
+    if (!sensorReady) initializeSensor();
     String payload = getSensorDataJson();
+    if (payload.length() == 0) return; // Nothing valid to send
     String topic = "sensors/" + String(config.device_id) + "/data";
     
     if (mqttClient.publish(topic.c_str(), payload.c_str())) {
@@ -157,17 +167,53 @@ void loop() {
 
 void initializeSensor() {
   Wire.begin(I2C_SDA_PIN, I2C_SCL_PIN);
-  if (!bme.begin(BME280_I2C_ADDRESS, &Wire)) {
-    Serial.println("Could not find a valid BME280 sensor, check wiring!");
-    while (1); // Halt execution
+  // Modules ship with either address, so try both
+  sensorReady = bme.begin(BME280_I2C_ADDRESS, &Wire) || bme.begin(0x77, &Wire);
+  Serial.println(sensorReady ? "BME280 Sensor initialized."
+                             : "BME280 not found, check wiring. Will retry.");
+}
+
+void loadConfig() {
+  prefs.begin("monitor", false);
+  if (prefs.isKey("server")) {
+    prefs.getString("server", config.mqtt_server, sizeof(config.mqtt_server));
+    prefs.getString("port", config.mqtt_port, sizeof(config.mqtt_port));
+    prefs.getString("user", config.mqtt_user, sizeof(config.mqtt_user));
+    prefs.getString("pass", config.mqtt_password, sizeof(config.mqtt_password));
+    prefs.getString("id", config.device_id, sizeof(config.device_id));
   }
-  Serial.println("BME280 Sensor initialized.");
+  prefs.end();
+}
+
+void saveConfig() {
+  prefs.begin("monitor", false);
+  prefs.putString("server", config.mqtt_server);
+  prefs.putString("port", config.mqtt_port);
+  prefs.putString("user", config.mqtt_user);
+  prefs.putString("pass", config.mqtt_password);
+  prefs.putString("id", config.device_id);
+  prefs.end();
+  Serial.println("Configuration saved.");
 }
 
 void saveConfigCallback() {
-  Serial.println("Configuration saved via WiFiManager. Device will reboot.");
-  shouldSaveConfig = true; // ESP32 needs reboot to apply settings properly
-  ESP.restart();
+  shouldSaveConfig = true; // Saved after autoConnect() returns
+}
+
+// Hold BOOT for 3 s while running to clear WiFi and MQTT settings
+void checkResetButton() {
+  if (digitalRead(RESET_PIN) == HIGH) {
+    resetPressedAt = 0;
+  } else if (resetPressedAt == 0) {
+    resetPressedAt = millis();
+  } else if (millis() - resetPressedAt > 3000) {
+    Serial.println("Clearing settings and restarting...");
+    wifiManager.resetSettings();
+    prefs.begin("monitor", false);
+    prefs.clear();
+    prefs.end();
+    ESP.restart();
+  }
 }
 
 void connectToMQTT() {
@@ -176,16 +222,14 @@ void connectToMQTT() {
   Serial.printf("Connecting to MQTT broker: %s\n", config.mqtt_server);
   String clientId = String(config.device_id) + "_" + WiFi.macAddress();
   
-  bool connected = false;
-  if (strlen(config.mqtt_user) > 0) {
-    connected = mqttClient.connect(clientId.c_str(), config.mqtt_user, config.mqtt_password);
-  } else {
-    connected = mqttClient.connect(clientId.c_str());
-  }
+  String statusTopic = "sensors/" + String(config.device_id) + "/status";
+  const char* user = strlen(config.mqtt_user) > 0 ? config.mqtt_user : nullptr;
+  const char* pass = user ? config.mqtt_password : nullptr;
+  bool connected = mqttClient.connect(clientId.c_str(), user, pass,
+                                      statusTopic.c_str(), 0, true, "offline");
 
   if (connected) {
     Serial.println("MQTT connected!");
-    String statusTopic = "sensors/" + String(config.device_id) + "/status";
     mqttClient.publish(statusTopic.c_str(), "online", true); // Retain status
   } else {
     Serial.printf("MQTT connection failed, rc=%d\n", mqttClient.state());
@@ -193,6 +237,7 @@ void connectToMQTT() {
 }
 
 String getSensorDataJson() {
+  if (!sensorReady) return "";
   DynamicJsonDocument doc(256);
 
   float temp = bme.readTemperature();
@@ -202,7 +247,8 @@ String getSensorDataJson() {
   // Basic validation
   if (isnan(temp) || isnan(hum) || isnan(press)) {
     Serial.println("Failed to read from BME280 sensor!");
-    return "{}";
+    sensorReady = false;
+    return "";
   }
 
   doc["deviceId"] = config.device_id;

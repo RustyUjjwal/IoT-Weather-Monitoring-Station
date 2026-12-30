@@ -24,7 +24,7 @@
 #define CONFIG_AP_PASSWORD "config123"    // Password for the AP
 
 // --- MQTT CONFIGURATION ---
-#define MQTT_SERVER_DEFAULT "mqtt.broker.com"
+#define MQTT_SERVER_DEFAULT "192.168.1.100" // LAN IP of the PC running Mosquitto
 #define MQTT_PORT_DEFAULT "1883"
 #define MQTT_BUFFER_SIZE 512
 
