@@ -1,0 +1,19 @@
+{
+  "name": "iot-weather-monitoring-station",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "ESP32 IoT Environmental Monitoring Dashboard with Express, WebSocket, and MQTT bridge telemetry backend",
+  "scripts": {
+    "dev": "node server.js",
+    "build": "node --check server.js && node --check dashboard/app.js",
+    "start": "node server.js",
+    "lint": "node --check server.js && node --check dashboard/app.js && node --check tests/extreme.test.js",
+    "test": "node --test tests/extreme.test.js"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "mqtt": "^5.18.1",
+    "ws": "^8.18.0"
+  }
+}

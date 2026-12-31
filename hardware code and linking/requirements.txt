@@ -1,3 +1,5 @@
 # ESP32 IoT Environmental Monitoring - Python Dependencies
+# paho-mqtt is pinned to 1.x to avoid v2 CallbackAPIVersion breaking changes
+# websockets is capped below 14 to keep the register_client() API compatible
 paho-mqtt==1.6.1
-websockets>=10.4
+websockets>=10.4,<14
