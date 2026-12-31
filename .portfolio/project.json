@@ -7,7 +7,7 @@
   "context": "Connected Sensor & Telemetry Build",
   "organization": "Personal Hardware Lab",
   "featured": false,
-  "repoUrl": "https://github.com/RustyUjjwal/iot-weather-monitoring",
+  "repoUrl": "https://github.com/RustyUjjwal/IoT-Weather-Monitoring-Station.git",
   "image": "../figures/workflow.webp",
   "imageAlt": "System architecture diagram showing the ESP32 DevKit V1 and BME280 sensor connected via USB Web Serial, Node.js Express/WebSocket server, Eclipse Mosquitto MQTT broker, optional Python SQLite broker, and the Operator Web Dashboard",
   "gallery": [
